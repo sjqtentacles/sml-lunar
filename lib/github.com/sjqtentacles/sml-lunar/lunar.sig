@@ -4,7 +4,8 @@ sig
   val anomalisticMonth : real  (* 27.554549878 days *)
   val meanDistanceKm  : real   (* 384400.0 km *)
 
-  (* Phase angle in degrees given Sun and Moon ecliptic longitudes (degrees) *)
+  (* Phase angle in degrees, in [0, 360), given Sun and Moon ecliptic
+     longitudes (degrees) *)
   val phaseAngle : {sunLonDeg:real, moonLonDeg:real} -> real
 
   (* Illuminated fraction (0=new, 1=full) from phase angle in degrees *)
@@ -21,9 +22,9 @@ sig
   (* Is the Moon waxing at this JD? (age < synodicMonth/2) *)
   val isWaxing : real -> bool
 
-  (* Next new moon JD after the given JD *)
+  (* Next new moon JD strictly after the given JD *)
   val nextNewMoon : real -> real
 
-  (* Next full moon JD after the given JD *)
+  (* Next full moon JD strictly after the given JD *)
   val nextFullMoon : real -> real
 end

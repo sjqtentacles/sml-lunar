@@ -6,41 +6,51 @@ struct
   val newMoonEpoch     = 2451550.1  (* JD of known new moon 2000-01-06.6 *)
 
   fun phaseAngle {sunLonDeg, moonLonDeg} =
-    let val d = moonLonDeg - sunLonDeg
-        val n = Real.fromInt (floor (d / 360.0))
-        val r = d - 360.0 * n
-    in if r < 0.0 then r + 360.0 else r end
+    let
+      (* Reduce again while rounding leaves the result outside [0, 360):
+         adding 360.0 to a tiny negative remainder gives exactly 360.0. *)
+      fun norm d =
+        let val r = d - 360.0 * Real.realFloor (d / 360.0)
+            val r = if r < 0.0 then r + 360.0 else r
+        in if r < 0.0 orelse r >= 360.0 then norm r else r end
+    in norm (moonLonDeg - sunLonDeg) end
 
   fun illuminatedFraction ang =
     (1.0 - Math.cos (ang * Math.pi / 180.0)) / 2.0
 
   fun phaseName (frac, waxing) =
     if frac < 0.02 then "New"
+    else if frac >= 0.98 then "Full"
     else if frac < 0.48 andalso waxing then "Waxing Crescent"
     else if frac < 0.52 andalso waxing then "First Quarter"
-    else if frac < 0.98 andalso waxing then "Waxing Gibbous"
-    else if frac > 0.98 then "Full"
+    else if waxing then "Waxing Gibbous"
     else if frac > 0.52 then "Waning Gibbous"
     else if frac > 0.48 then "Last Quarter"
     else "Waning Crescent"
 
   fun ageDays jd =
     let val elapsed = jd - newMoonEpoch
-        val n = Real.fromInt (floor (elapsed / synodicMonth))
+        val n = Real.realFloor (elapsed / synodicMonth)
         val age = elapsed - n * synodicMonth
-    in if age < 0.0 then age + synodicMonth else age end
+        val age = if age < 0.0 then age + synodicMonth else age
+    in if age >= synodicMonth then 0.0 else age end
 
   fun isWaxing jd = ageDays jd < synodicMonth / 2.0
 
-  fun nextNewMoon jd =
-    let val age = ageDays jd
-        val remaining = synodicMonth - age
-    in jd + remaining end
+  (* First instant epoch + (k + offset) * synodicMonth strictly after jd, for
+     integer k. Computed from the lunation number, not by adding a remainder
+     to jd: a remainder below one ulp of jd would return jd itself. Rounding
+     can put k off by one, so at most three candidates are tried; the bound
+     also ends the search for a non-finite jd. *)
+  fun nextAt offset jd =
+    let
+      val k = Real.realFloor ((jd - newMoonEpoch) / synodicMonth)
+      fun try i =
+        let val t = newMoonEpoch + (k + offset + Real.fromInt i) * synodicMonth
+        in if t > jd orelse i >= 2 then t else try (i + 1) end
+    in try 0 end
 
-  fun nextFullMoon jd =
-    let val age = ageDays jd
-        val halfMonth = synodicMonth / 2.0
-        val toFull = if age < halfMonth then halfMonth - age
-                     else halfMonth + (synodicMonth - age)
-    in jd + toFull end
+  val nextNewMoon = nextAt 0.0
+
+  val nextFullMoon = nextAt 0.5
 end
